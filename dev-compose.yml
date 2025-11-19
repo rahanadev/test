@@ -1,4 +1,4 @@
-version: '2'
+version: '255'
 volumes:
   pgdata: null
 networks:
