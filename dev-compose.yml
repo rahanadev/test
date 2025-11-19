@@ -1,0 +1,104 @@
+version: '2'
+volumes:
+  pgdata: null
+networks:
+  generic-network:
+    external: true
+    name: generic-network
+services:
+  app:
+    container_name: ecom-app-container
+    restart: always
+    environment:
+      - COLLECTSTATIC=off
+      - MIGRATION_CMD=off
+    build:
+      context: ./app
+    tty: true
+    stdin_open: true
+    image: 'pkshahid/django-ecommerce-app:latest'
+    env_file:
+      - ./ENV/.app_env.dev
+    volumes:
+      - './media:/app/media_root'
+      - './static:/app/static_root'
+      - './app:/app'
+    depends_on:
+      - ecomdb
+    command: 'python manage.py runserver 0:8000'
+    ports:
+      - '8000:8000'
+    networks:
+      - generic-network
+  ecomdb:
+    container_name: ecom-postgres-container
+    env_file:
+      - ./services/.db_parameter
+    environment:
+      - POSTGRES_DB=postgres
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - PGDATA=/var/lib/postgresql/data/pgdata
+      - TZ='UTC'
+    restart: always
+    image: 'postgres:14.1'
+    volumes:
+      - './services/postgresql.conf:/etc/postgresql/postgresql.conf'
+      - './pgdata:/var/lib/postgresql/data'
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    networks:
+      - generic-network
+  # redis:
+  #   container_name: ecom-redis-container
+  #   restart: always
+  #   image: 'redis:6.2'
+  #   volumes:
+  #     - './services/redis.conf:/etc/redis.conf'
+  #   command: redis-server /etc/redis.conf
+  #   env_file:
+  #     - ./services/.redis
+  #   networks:
+  #     - generic-network
+  # celery-beat:
+  #   container_name: ecom-celery-beat-container
+  #   restart: always
+  #   image: 'ghcr.io/pkshahid/django-ecommerce-app:latest'
+  #   build:
+  #     context: ./app
+  #   environment:
+  #     - SERVICE=celery-beat
+  #     - SECRET_KEY=kobl@t=yw9d*0y%jt2gjnq78=u!z_rrxb&w8e47l!(jz@m79zy
+  #   command: python -m celery -A ecommerce.celery worker --loglevel=info --concurrency=1 --beat
+  #   volumes:
+  #     - './media:/app/media_root'
+  #     - './static:/app/static_root'
+  #     - './app:/app'
+  #   env_file:
+  #     - ./ENV/.app_env.dev
+  #   depends_on:
+  #     - rabbitmq
+  #     - redis
+  #     - ecomdb
+  #   networks:
+  #     - generic-network
+  # rabbitmq:
+  #   container_name: ecom-rabbitmq-container
+  #   restart: always
+  #   image: 'rabbitmq:3.8.9-alpine'
+  #   volumes:
+  #     - './rabbit:/var/lib/rabbitmq'
+  #   env_file:
+  #     - ./services/.rabbitmq
+  #   hostname: qsearchmq
+  #   networks:
+  #     - generic-network
+  adminer:
+    image: adminer
+    container_name: ecom-adminer-container
+    command: php -S 0.0.0.0:8081 -t /var/www/html
+    ports:
+      - '8081:8081'
+    networks:
+      - generic-network
+    depends_on:
+      - ecomdb
